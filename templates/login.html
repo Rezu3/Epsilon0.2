@@ -301,16 +301,34 @@
     }
 
     function showSection(section) {
-      document.getElementById('homeSection').style.display = section === 'home' ? 'block' : 'none';
-      document.getElementById('loginSection').style.display = section === 'login' ? 'flex' : 'none';
-      // active state on sidebar links
-      document.querySelectorAll('.sidebar-link').forEach(link => link.classList.remove('active'));
-      if (section === 'home') {
-        document.querySelector('.sidebar-link:first-child')?.classList.add('active');
-      } else if (section === 'login') {
-        document.querySelectorAll('.sidebar-link')[1]?.classList.add('active');
-      }
+    // ১. সেকশন সুইচ
+    document.getElementById('homeSection').style.display = section === 'home' ? 'block' : 'none';
+    document.getElementById('loginSection').style.display = section === 'login' ? 'flex' : 'none';
+
+    // ২. Sidebar active state
+    document.querySelectorAll('.sidebar-link').forEach(link => link.classList.remove('active'));
+    const links = document.querySelectorAll('.sidebar-link');
+    if (section === 'home') {
+        links[0]?.classList.add('active');
+    } else if (section === 'login') {
+        links[1]?.classList.add('active');
     }
+
+    // ৩. Sidebar অটো-ক্লোজ (Login ক্লিক করলেই বাঁ দিকে সরে যাবে)
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.querySelector('.sidebar-overlay');
+    if (sidebar.classList.contains('open')) {
+        sidebar.classList.remove('open');
+        overlay.classList.remove('active');
+    }
+
+    // ৪. Login-এ গেলে শুধু Admin/Teacher/Student বাটন দেখাবে (ফর্ম লুকানো থাকবে)
+    if (section === 'login') {
+        const formContainer = document.getElementById('loginFormContainer');
+        if (formContainer) formContainer.style.display = 'none';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+}
 
     function shareApp() {
       if (navigator.share) {
