@@ -384,13 +384,41 @@
       document.getElementById('loginFormContainer').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
-    // Toggle password visibility
-    document.getElementById('togglePassword')?.addEventListener('click', function() {
-      const pass = document.getElementById('password');
-      const type = pass.getAttribute('type') === 'password' ? 'text' : 'password';
-      pass.setAttribute('type', type);
-      this.innerHTML = type === 'password' ? '<i class="fas fa-eye"></i>' : '<i class="fas fa-eye-slash"></i>';
+     // ============================================
+// TOGGLE PASSWORD VISIBILITY (FIXED)
+// ============================================
+(function() {
+    const toggleBtn = document.getElementById('togglePassword');
+    const passwordInput = document.getElementById('password');
+
+    if (!toggleBtn || !passwordInput) {
+        console.warn('togglePassword বা password element পাওয়া যায়নি');
+        return;
+    }
+
+    // পুরোনো listener থাকলে সরিয়ে দিই (login.js conflict এড়াতে)
+    const newBtn = toggleBtn.cloneNode(true);
+    toggleBtn.parentNode.replaceChild(newBtn, toggleBtn);
+
+    newBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        const isPassword = passwordInput.getAttribute('type') === 'password';
+        passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
+
+        // আইকন আপডেট
+        const icon = this.querySelector('i');
+        if (icon) {
+            icon.className = isPassword ? 'fas fa-eye-slash' : 'fas fa-eye';
+        }
+
+        // কার্সর পজিশন ধরে রাখি
+        const cursorPos = passwordInput.selectionStart;
+        passwordInput.focus();
+        passwordInput.setSelectionRange(cursorPos, cursorPos);
     });
+})();
   </script>
 </body>
 </html>
