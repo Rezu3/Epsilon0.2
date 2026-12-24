@@ -26,7 +26,7 @@
 </head>
 <body>
 
-  <!-- PWA Install Modal (premium dark glass) -->
+  <!-- PWA Install Modal -->
   <div id="pwaInstallModal" class="pwa-install-overlay">
     <div class="pwa-install-card">
       <div class="pwa-icon-ring"><i class="fas fa-download"></i></div>
@@ -37,7 +37,7 @@
     </div>
   </div>
 
-  <!-- App Header (premium minimal) -->
+  <!-- App Header -->
   <header class="app-header">
     <div class="app-header-left">
       <button class="mobile-sidebar-toggle" onclick="toggleSidebar()" aria-label="Menu">
@@ -52,7 +52,7 @@
     </div>
   </header>
 
-  <!-- Sidebar (refined) -->
+  <!-- Sidebar -->
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-header">
       <div class="sidebar-logo">
@@ -84,7 +84,7 @@
   <!-- Main Content -->
   <div class="main-content">
     
-    <!-- HOME SECTION – modern notice board + about -->
+    <!-- HOME SECTION -->
     <div class="home-section" id="homeSection" style="display: block;">
       <h2><i class="fas fa-home"></i> Welcome to The Epsilon</h2>
       
@@ -109,7 +109,7 @@
         </div>
       </div>
 
-      <!-- About / social links – updated with new Gmail and socials -->
+      <!-- About -->
       <div class="home-card">
         <h3><i class="fas fa-info-circle"></i> About The Epsilon</h3>
         <p class="about-text">Making Learning Easy, Interesting & Accessible. Physics | Mathematics | Science. Facts, GK, Quizzes, Study Materials & Video Tutorials. Where Knowledge Meets Curiosity.</p>
@@ -149,7 +149,7 @@
       </div>
     </div>
 
-    <!-- LOGIN SECTION – ultra modern -->
+    <!-- LOGIN SECTION -->
     <div class="login-wrapper" id="loginSection" style="display: none;">
       <div class="login-container">
         <!-- Left brand -->
@@ -174,7 +174,7 @@
               {% endif %}
             {% endwith %}
 
-            <!-- 3 Oval buttons (premium restyle) -->
+            <!-- 3 Oval buttons -->
             <div class="login-type-selector">
               <button class="login-btn-oval admin-btn" onclick="selectLoginType('admin')">
                 <div class="btn-icon"><i class="fas fa-user-shield"></i></div>
@@ -223,7 +223,9 @@
                   <div class="input-wrapper">
                     <i class="fas fa-key input-icon"></i>
                     <input type="password" id="password" name="password" placeholder="Enter your password" required>
-                    <button type="button" class="toggle-btn" id="togglePassword"><i class="fas fa-eye"></i></button>
+                    <button type="button" class="toggle-btn" id="togglePassword" onclick="togglePasswordVisibility()">
+                      <i class="fas fa-eye" id="eyeIcon"></i>
+                    </button>
                     <span class="input-highlight"></span>
                   </div>
                 </div>
@@ -252,7 +254,9 @@
   <!-- Scripts -->
   <script src="{{ url_for('static', filename='js/login.js') }}"></script>
   <script>
-    // PWA & interaction (unchanged logic, but we keep it clean)
+    // ============================================
+    // PWA INSTALL PROMPT
+    // ============================================
     let deferredPrompt;
     const installModal = document.getElementById('pwaInstallModal');
     const installBtn = document.getElementById('btnPwaInstall');
@@ -271,7 +275,7 @@
       document.body.classList.add('modal-open');
     });
 
-    installBtn.addEventListener('click', async () => {
+    installBtn?.addEventListener('click', async () => {
       if (deferredPrompt) {
         deferredPrompt.prompt();
         const { outcome } = await deferredPrompt.userChoice;
@@ -282,7 +286,8 @@
         alert('Steps to install:\n1. Open browser menu (⋮)\n2. Click "Add to Home screen" or "Install app"');
       }
     });
-    closeBtn.addEventListener('click', () => {
+
+    closeBtn?.addEventListener('click', () => {
       installModal.classList.remove('show');
       document.body.classList.remove('modal-open');
     });
@@ -294,50 +299,69 @@
       installBtn.innerText = "Tap Share (⎋) -> Add to Home Screen";
     }
 
-    // Sidebar & section functions (must be defined globally)
+    // ============================================
+    // SIDEBAR TOGGLE
+    // ============================================
     function toggleSidebar() {
-      document.getElementById('sidebar').classList.toggle('open');
-      document.querySelector('.sidebar-overlay').classList.toggle('active');
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.querySelector('.sidebar-overlay');
+      sidebar.classList.toggle('open');
+      overlay.classList.toggle('active');
     }
 
+    // ============================================
+    // SHOW SECTION
+    // ============================================
     function showSection(section) {
-    // ১. সেকশন সুইচ
-    document.getElementById('homeSection').style.display = section === 'home' ? 'block' : 'none';
-    document.getElementById('loginSection').style.display = section === 'login' ? 'flex' : 'none';
+      // ১. সেকশন সুইচ
+      const homeSection = document.getElementById('homeSection');
+      const loginSection = document.getElementById('loginSection');
+      homeSection.style.display = section === 'home' ? 'block' : 'none';
+      loginSection.style.display = section === 'login' ? 'flex' : 'none';
 
-    // ২. Sidebar active state
-    document.querySelectorAll('.sidebar-link').forEach(link => link.classList.remove('active'));
-    const links = document.querySelectorAll('.sidebar-link');
-    if (section === 'home') {
+      // ২. Sidebar active state
+      document.querySelectorAll('.sidebar-link').forEach(link => link.classList.remove('active'));
+      const links = document.querySelectorAll('.sidebar-link');
+      if (section === 'home') {
         links[0]?.classList.add('active');
-    } else if (section === 'login') {
+      } else if (section === 'login') {
         links[1]?.classList.add('active');
-    }
+      }
 
-    // ৩. Sidebar অটো-ক্লোজ (Login ক্লিক করলেই বাঁ দিকে সরে যাবে)
-    const sidebar = document.getElementById('sidebar');
-    const overlay = document.querySelector('.sidebar-overlay');
-    if (sidebar.classList.contains('open')) {
+      // ৩. Sidebar অটো-ক্লোজ
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.querySelector('.sidebar-overlay');
+      if (sidebar.classList.contains('open')) {
         sidebar.classList.remove('open');
         overlay.classList.remove('active');
-    }
+      }
 
-    // ৪. Login-এ গেলে শুধু Admin/Teacher/Student বাটন দেখাবে (ফর্ম লুকানো থাকবে)
-    if (section === 'login') {
+      // ৪. Login-এ গেলে শুধু বাটন দেখাবে
+      if (section === 'login') {
         const formContainer = document.getElementById('loginFormContainer');
         if (formContainer) formContainer.style.display = 'none';
         window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     }
-}
 
+    // ============================================
+    // SHARE APP
+    // ============================================
     function shareApp() {
       if (navigator.share) {
-        navigator.share({ title: 'The Epsilon', text: 'Check out The Epsilon – premium learning platform!', url: window.location.href });
+        navigator.share({
+          title: 'The Epsilon',
+          text: 'Check out The Epsilon – premium learning platform!',
+          url: window.location.href
+        });
       } else {
         alert('Share this app with your friends!');
       }
     }
 
+    // ============================================
+    // NOTICE MODAL
+    // ============================================
     function showAllNotices() {
       document.getElementById('allNoticesModal').classList.add('show');
     }
@@ -346,11 +370,13 @@
       document.getElementById('allNoticesModal').classList.remove('show');
     }
 
-    // Login type selection
+    // ============================================
+    // LOGIN TYPE SELECTION
+    // ============================================
     function selectLoginType(type) {
       document.getElementById('loginType').value = type;
       document.getElementById('loginFormContainer').style.display = 'block';
-      // update labels
+
       const title = document.getElementById('formTitle');
       const subtitle = document.getElementById('formSubtitle');
       const credLabel = document.getElementById('credentialLabel');
@@ -380,45 +406,25 @@
         inputIcon.className = 'fas fa-user-graduate input-icon';
         btnText.innerText = 'Sign In as Student';
       }
-      // scroll to form
-      document.getElementById('loginFormContainer').scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+      document.getElementById('loginFormContainer').scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      });
     }
 
-     // ============================================
-// TOGGLE PASSWORD VISIBILITY (FIXED)
-// ============================================
-(function() {
-    const toggleBtn = document.getElementById('togglePassword');
-    const passwordInput = document.getElementById('password');
+    // ============================================
+    // TOGGLE PASSWORD VISIBILITY — INLINE SAFE
+    // ============================================
+    function togglePasswordVisibility() {
+      const pass = document.getElementById('password');
+      const icon = document.getElementById('eyeIcon');
+      if (!pass || !icon) return;
 
-    if (!toggleBtn || !passwordInput) {
-        console.warn('togglePassword বা password element পাওয়া যায়নি');
-        return;
+      const isPassword = pass.getAttribute('type') === 'password';
+      pass.setAttribute('type', isPassword ? 'text' : 'password');
+      icon.className = isPassword ? 'fas fa-eye-slash' : 'fas fa-eye';
     }
-
-    // পুরোনো listener থাকলে সরিয়ে দিই (login.js conflict এড়াতে)
-    const newBtn = toggleBtn.cloneNode(true);
-    toggleBtn.parentNode.replaceChild(newBtn, toggleBtn);
-
-    newBtn.addEventListener('click', function(e) {
-        e.preventDefault();
-        e.stopPropagation();
-
-        const isPassword = passwordInput.getAttribute('type') === 'password';
-        passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
-
-        // আইকন আপডেট
-        const icon = this.querySelector('i');
-        if (icon) {
-            icon.className = isPassword ? 'fas fa-eye-slash' : 'fas fa-eye';
-        }
-
-        // কার্সর পজিশন ধরে রাখি
-        const cursorPos = passwordInput.selectionStart;
-        passwordInput.focus();
-        passwordInput.setSelectionRange(cursorPos, cursorPos);
-    });
-})();
   </script>
 </body>
 </html>
