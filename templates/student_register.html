@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Registration - The Epsilon</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/register.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Animated Rainbow Background -->
+    <div class="rainbow-bg">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+        <div class="orb orb-3"></div>
+        <div class="orb orb-4"></div>
+    </div>
+
+    <div class="register-container">
+        <div class="register-card">
+
+            <!-- Back Button -->
+            <a href="{{ url_for('login') }}" class="back-btn">
+                <i class="fas fa-arrow-left"></i> Back to Login
+            </a>
+
+            <!-- Header -->
+            <div class="register-header">
+                <div class="register-icon student-icon">
+                    <i class="fas fa-user-graduate"></i>
+                </div>
+                <h1 class="rainbow-text">𝕋𝕙𝕖 𝔼𝕡𝕤𝕚𝕝𝕠𝕟『𝜀』</h1>
+                <p>Student Registration Form</p>
+            </div>
+
+            <!-- Flash Messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="flash-message flash-{{ category }}">
+                            <i class="fas fa-{% if category == 'success' %}check-circle{% else %}exclamation-circle{% endif %}"></i>
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <!-- Registration Form -->
+            <form method="POST" action="{{ url_for('student_register') }}" class="register-form" id="studentRegisterForm" novalidate>
+
+                <!-- ============ 1. PERSONAL INFORMATION ============ -->
+                <div class="form-section">
+                    <h3 class="section-title"><i class="fas fa-id-card"></i> 1. Personal Information</h3>
+
+                    <div class="form-group">
+                        <label for="name"><i class="fas fa-user"></i> Student's Full Name <span class="req">*</span></label>
+                        <input type="text" id="name" name="name" placeholder="Enter your full name" required>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="dob"><i class="fas fa-calendar"></i> Date of Birth</label>
+                            <input type="date" id="dob" name="dob">
+                        </div>
+                        <div class="form-group">
+                            <label><i class="fas fa-venus-mars"></i> Gender</label>
+                            <div class="radio-group">
+                                <label class="radio-label"><input type="radio" name="gender" value="Male"> Male</label>
+                                <label class="radio-label"><input type="radio" name="gender" value="Female"> Female</label>
+                                <label class="radio-label"><input type="radio" name="gender" value="Other"> Other</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ============ 2. CONTACT & ADDRESS ============ -->
+                <div class="form-section">
+                    <h3 class="section-title"><i class="fas fa-address-book"></i> 2. Contact & Address</h3>
+
+                    <div class="form-group">
+                        <label for="phone"><i class="fab fa-whatsapp"></i> WhatsApp Number <span class="req">*</span></label>
+                        <input type="tel" id="phone" name="phone" placeholder="10-digit WhatsApp number" maxlength="10" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="address"><i class="fas fa-home"></i> Present Address</label>
+                        <textarea id="address" name="address" rows="2" placeholder="Enter your present address"></textarea>
+                    </div>
+                </div>
+
+                <!-- ============ 3. GUARDIAN INFORMATION ============ -->
+                <div class="form-section">
+                    <h3 class="section-title"><i class="fas fa-users"></i> 3. Guardian Information</h3>
+
+                    <div class="form-group">
+                        <label for="guardian_name"><i class="fas fa-user-tie"></i> Father's / Mother's / Guardian's Name</label>
+                        <input type="text" id="guardian_name" name="guardian_name" placeholder="Enter guardian's full name">
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="guardian_phone"><i class="fas fa-phone"></i> Guardian's Phone No.</label>
+                            <input type="tel" id="guardian_phone" name="guardian_phone" placeholder="10-digit number" maxlength="10">
+                        </div>
+                        <div class="form-group">
+                            <label for="guardian_occupation"><i class="fas fa-briefcase"></i> Occupation</label>
+                            <input type="text" id="guardian_occupation" name="guardian_occupation" placeholder="e.g. Teacher, Business">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ============ 4. ACADEMIC DETAILS ============ -->
+                <div class="form-section">
+                    <h3 class="section-title"><i class="fas fa-graduation-cap"></i> 4. Academic Details</h3>
+
+                    <div class="form-group">
+                        <label for="school"><i class="fas fa-school"></i> School / Current Institute <span class="req">*</span></label>
+                        <input type="text" id="school" name="school" placeholder="Enter your school / institute name" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="class"><i class="fas fa-layer-group"></i> Class / Batch <span class="req">*</span></label>
+                        <select id="class" name="class" required>
+                            <option value="" disabled selected>Select your Class/Batch</option>
+                            <option value="4">4</option>
+                            <option value="7">7</option>
+                            <option value="8">8</option>
+                            <option value="9">9</option>
+                            <option value="10">10</option>
+                            <option value="11">11</option>
+                            <option value="12">12</option>
+                            <option value="GNM/ANM">GNM/ANM</option>
+                            <option value="B.Sc Nursing">B.Sc Nursing</option>
+                            <option value="NEET">NEET</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- ============ 5. ADDITIONAL INFORMATION ============ -->
+                <div class="form-section">
+                    <h3 class="section-title"><i class="fas fa-plus-circle"></i> 5. Additional Information</h3>
+
+                    <div class="form-group">
+                        <label for="id_proof"><i class="fas fa-id-badge"></i> ID Proof (Aadhaar / School ID No.) <small>(optional)</small></label>
+                        <input type="text" id="id_proof" name="id_proof" placeholder="Aadhaar / School ID number">
+                    </div>
+
+                    <div class="form-group">
+                        <label><i class="fas fa-bullhorn"></i> How did you hear about The Epsilon?</label>
+                        <div class="radio-group wrap">
+                            <label class="radio-label"><input type="radio" name="source" value="Friend"> Friend</label>
+                            <label class="radio-label"><input type="radio" name="source" value="Social Media"> Social Media</label>
+                            <label class="radio-label"><input type="radio" name="source" value="Banner"> Banner</label>
+                            <label class="radio-label"><input type="radio" name="source" value="Other"> Other</label>
+                        </div>
+                        <input type="text" id="source_other" name="source_other" placeholder="If Other, please specify" style="margin-top:8px;">
+                    </div>
+                </div>
+
+                <!-- ============ ACCOUNT CREDENTIALS ============ -->
+                <div class="form-section">
+                    <h3 class="section-title"><i class="fas fa-key"></i> Account Credentials</h3>
+
+                    <div class="form-group">
+                        <label for="password"><i class="fas fa-lock"></i> Password <span class="req">*</span></label>
+                        <div class="password-wrapper">
+                            <input type="password" id="password" name="password" placeholder="Create a password (min 6 chars)" required>
+                            <button type="button" class="toggle-btn" onclick="togglePassword()">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </div>
+                        <small class="password-hint">Password must be at least 6 characters</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="confirm_password"><i class="fas fa-check-circle"></i> Confirm Password <span class="req">*</span></label>
+                        <div class="password-wrapper">
+                            <input type="password" id="confirm_password" name="confirm_password" placeholder="Confirm your password" required>
+                            <button type="button" class="toggle-btn" onclick="toggleConfirmPassword()">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ============ 6. DECLARATION ============ -->
+                <div class="form-section">
+                    <h3 class="section-title"><i class="fas fa-file-signature"></i> 6. Declaration & Signature</h3>
+                    <p class="declaration-text">
+                        I hereby declare that all the information provided above is true and correct to the best of my knowledge.
+                        I agree to abide by the rules and regulations of <strong>The Epsilon</strong>.
+                    </p>
+
+                    <div class="form-options">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="terms_check" required>
+                            <span class="checkmark"></span>
+                            I agree to the
+                            <a href="#" onclick="openTermsModal(); return false;">Terms &amp; Conditions</a>
+                        </label>
+                    </div>
+                </div>
+
+                <button type="submit" class="register-btn student-btn">
+                    <i class="fas fa-user-plus"></i> Register as Student
+                </button>
+
+                <div class="login-link">
+                    Already have an account? <a href="{{ url_for('login') }}">Login here</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============ TERMS & CONDITIONS MODAL ============ -->
+    <div class="modal-overlay" id="termsModal" onclick="closeTermsModal(event)">
+        <div class="modal-box" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h2><i class="fas fa-file-contract"></i> The Epsilon — Terms &amp; Conditions</h2>
+                <button class="modal-close" onclick="closeTermsModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="tc-intro">
+                    Rules, Class Schedule &amp; Examination Policy<br>
+                    <small>Contact: 8967994974 | 9749469918 | 6296798794 | Email: theepsilon2026@gmail.com</small>
+                </p>
+
+                <h3><i class="fas fa-calendar-alt"></i> 1. Class Schedule</h3>
+                <ul>
+                    <li>Regular classes will be held with a minimum of <strong>4 classes</strong> and a maximum of <strong>6 classes</strong> per week.</li>
+                    <li>Students must maintain punctuality and attend all scheduled classes regularly.</li>
+                </ul>
+
+                <h3><i class="fas fa-clipboard-check"></i> 2. Examination Policy</h3>
+                <ul>
+                    <li>An examination will be conducted at the end of <strong>every chapter</strong>.</li>
+                    <li>Questions in each examination will also include topics based on <strong>previous chapters</strong> to ensure continuous revision and better retention.</li>
+                </ul>
+
+                <h3><i class="fas fa-user-clock"></i> 3. Leave &amp; Attendance Policy</h3>
+                <ul>
+                    <li>If a student needs to take leave or miss any class, a <strong>written application</strong> must be submitted in advance (or immediately upon return with a valid reason).</li>
+                    <li>Repeated unexcused absences may lead to <strong>notification to the guardian</strong>.</li>
+                </ul>
+
+                <div class="tc-footer">
+                    <em>The Epsilon | 8967994974, 9749469918, 6296798794 | theepsilon2026@gmail.com</em>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="agree-btn" onclick="acceptTerms()"><i class="fas fa-check"></i> I Agree</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ✅ NEW: Success Board (hidden, JS show করবে) -->
+    <div class="success-board" id="successBoard" style="display: none;">
+        <div class="success-icon">
+            <i class="fas fa-check-circle"></i>
+        </div>
+        <h2>🎉 Registration Successful!</h2>
+
+        <div class="success-info">
+            <p><strong>Student ID:</strong> <span id="sb_student_code">EPS---</span></p>
+            <p><strong>Name:</strong> <span id="sb_name">-</span></p>
+            <p><strong>Phone Number:</strong> <span id="sb_phone">-</span></p>
+            <p><strong>Password:</strong> <span id="sb_password">-</span></p>
+        </div>
+
+        <p style="font-size: 13px; color: #2c7a2c; margin-bottom: 14px;">
+            <i class="fas fa-info-circle"></i>
+            Please save your <strong>Student ID</strong> and <strong>Password</strong>. You can login with Phone OR Student ID.
+        </p>
+
+        <button class="save-btn" onclick="saveToWhatsApp()">
+            <i class="fab fa-whatsapp"></i> Save My ID &amp; Password
+        </button>
+
+        <a href="{{ url_for('login') }}" class="go-login-link">
+            <i class="fas fa-sign-in-alt"></i> Go to Login
+        </a>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/register.js') }}"></script>
+</body>
+</html>
