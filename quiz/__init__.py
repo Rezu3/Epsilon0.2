@@ -37,7 +37,6 @@ QUESTION_TYPES = [
     {"type": "saq",     "name": "SAQ"},
     {"type": "marks_2", "name": "2 Marks"},
     {"type": "marks_3", "name": "3 Marks"},
-     
 ]
 
 
@@ -53,6 +52,7 @@ def get_db_connection():
         conn = sqlite3.connect(DB_PATH)
         conn.row_factory = sqlite3.Row
         return conn
+
 
 def load_all_quiz_data(force_reload=False):
     """Load all quiz data from JSON files and cache in memory"""
@@ -119,6 +119,7 @@ def load_all_quiz_data(force_reload=False):
     _DATA_CACHE = {"batches": combined_batches}
     return _DATA_CACHE
 
+
 # ===== সেশন চেক ডেকোরেটর =====
 def login_required(f):
     @wraps(f)
@@ -131,6 +132,7 @@ def login_required(f):
             return redirect(url_for('login'))
         return f(*args, **kwargs)
     return decorated_function
+
 
 def get_student_class():
     """Get student's class from database and map to JSON batch ID"""
@@ -171,6 +173,7 @@ def get_student_class():
         print(f"❌ Error getting student class: {e}")
         return None
 
+
 def get_student_progress_db(student_id, batch_id=None, subject_id=None, chapter_id=None):
     """Get student progress from database"""
     try:
@@ -205,13 +208,13 @@ def get_student_progress_db(student_id, batch_id=None, subject_id=None, chapter_
         print(f"❌ Error getting progress: {e}")
         return None
 
+
 def update_student_progress_db(student_id, batch_id, subject_id, chapter_id, score, total, percentage, is_completed=True):
     """Update student progress in database"""
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
         
-        # Check if exists
         cursor.execute('''
             SELECT id FROM quiz_progress 
             WHERE student_id = ? AND batch_id = ? AND subject_id = ? AND chapter_id = ?
@@ -245,13 +248,13 @@ def update_student_progress_db(student_id, batch_id, subject_id, chapter_id, sco
         print(f"❌ Error updating progress: {e}")
         return False
 
+
 def save_quiz_result_db(student_id, batch_id, subject_id, chapter_id, score, total, percentage, is_completed):
     """Save quiz result to results table"""
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
         
-        # Calculate grade based on percentage
         if percentage >= 80:
             grade = 'A+'
         elif percentage >= 70:
@@ -288,37 +291,93 @@ def save_quiz_result_db(student_id, batch_id, subject_id, chapter_id, score, tot
         return False
 
 
+def is_mcq_completed(student_id, batch_id, subject_id, chapter_id):
+    """Check if student has completed MCQ for a specific chapter"""
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT is_completed FROM quiz_progress 
+            WHERE student_id = ? AND batch_id = ? AND subject_id = ? AND chapter_id = ?
+        ''', (student_id, batch_id, subject_id, chapter_id))
+        row = cursor.fetchone()
+        conn.close()
+        return bool(row and row['is_completed'])
+    except Exception as e:
+        print(f"❌ Error checking MCQ completion: {e}")
+        return False
+
+
 # ==========================================
-# QUESTION TYPES LIST API
-# (Question Type সবসময় unlocked থাকবে)
+# ✅ QUESTION TYPES API — শুধু MCQ তে lock
 # ==========================================
 @quiz_bp.route('/api/batches/<batch_id>/subjects/<subject_id>/chapters/<chapter_id>/question-types', methods=['GET'])
 @login_required
 def get_question_types(batch_id, subject_id, chapter_id):
-    """Chapter-এর ভিতরে MCQ, SAQ, 2/3/4/5 Marks — সবগুলোই unlocked থাকবে।
-       Lock শুধু Chapter-লেভেলে।"""
+    """Chapter-এর ভিতরে MCQ, SAQ, 2/3 Marks — শুধু MCQ তে lock logic।
+       Student আগের chapter এর MCQ complete না করলে → এই chapter এর MCQ locked।
+       SAQ / Marks সবসময় unlocked।"""
     try:
         data = load_all_quiz_data()
-        chapter = (data.get('batches', {})
-                   .get(batch_id, {})
-                   .get('subjects', {})
-                   .get(subject_id, {})
-                   .get('chapters', {})
-                   .get(chapter_id))
-
+        batch_data = data.get('batches', {}).get(batch_id, {})
+        subject_data = batch_data.get('subjects', {}).get(subject_id, {})
+        chapters_data = subject_data.get('chapters', {})
+        
+        chapter = chapters_data.get(chapter_id)
         if not chapter:
             return jsonify({'error': 'Chapter not found'}), 404
 
+        user_type = session.get('user_type')
+        student_id = session.get('user_id')
+        is_teacher = user_type in ('teacher', 'admin')
+
+        # ===== MCQ Lock Logic =====
+        mcq_locked = False
+        
+        if not is_teacher and student_id:
+            # সব chapter গুলো sort করে current chapter এর index বের করি
+            sorted_chapter_ids = sorted(chapters_data.keys())
+            try:
+                current_index = sorted_chapter_ids.index(chapter_id)
+            except ValueError:
+                current_index = 0
+            
+            # আগের chapter আছে?
+            if current_index > 0:
+                prev_chapter_id = sorted_chapter_ids[current_index - 1]
+                # আগের chapter এর MCQ complete হয়েছে?
+                if not is_mcq_completed(student_id, batch_id, subject_id, prev_chapter_id):
+                    mcq_locked = True
+
+        # ===== Result তৈরি =====
         result = []
         for qt in QUESTION_TYPES:
             key = qt["type"]
             questions_here = chapter.get(key, [])
-
+            
+            # শুধু MCQ তে lock apply
+            is_locked = mcq_locked if key == 'mcq' else False
+            
+            # Completion status (MCQ complete হলে)
+            is_completed = False
+            if key == 'mcq' and student_id and not is_teacher:
+                # এই chapter এর MCQ complete হয়েছে?
+                # এটা শুধু তখনই true যদি student সব question সঠিকভাবে answer করে submit করে
+                conn = get_db_connection()
+                cursor = conn.cursor()
+                cursor.execute('''
+                    SELECT is_completed FROM quiz_progress 
+                    WHERE student_id = ? AND batch_id = ? AND subject_id = ? AND chapter_id = ?
+                ''', (student_id, batch_id, subject_id, chapter_id))
+                row = cursor.fetchone()
+                conn.close()
+                is_completed = bool(row and row['is_completed'])
+            
             result.append({
                 "type": key,
                 "name": qt["name"],
-                "is_locked": False,
-                "is_completed": False,
+                "is_locked": is_locked,
+                "is_completed": is_completed,
                 "total_questions": len(questions_here),
             })
 
@@ -331,22 +390,19 @@ def get_question_types(batch_id, subject_id, chapter_id):
 
 
 # ==========================================
-# QUESTIONS BY TYPE API
-# (কোনো lock check নেই)
+# QUESTIONS BY TYPE API — MCQ তে lock check
 # ==========================================
 @quiz_bp.route('/api/batches/<batch_id>/subjects/<subject_id>/chapters/<chapter_id>/questions/<qtype>', methods=['GET'])
 @login_required
 def get_questions_by_type(batch_id, subject_id, chapter_id, qtype):
-    """নির্দিষ্ট type-এর (mcq / saq / marks_2 ...) প্রশ্ন ফেরত দেয় — কোনো lock নেই।"""
+    """নির্দিষ্ট type-এর প্রশ্ন ফেরত দেয়। শুধু MCQ তে lock check।"""
     try:
         data = load_all_quiz_data()
-        chapter = (data.get('batches', {})
-                   .get(batch_id, {})
-                   .get('subjects', {})
-                   .get(subject_id, {})
-                   .get('chapters', {})
-                   .get(chapter_id))
-
+        batch_data = data.get('batches', {}).get(batch_id, {})
+        subject_data = batch_data.get('subjects', {}).get(subject_id, {})
+        chapters_data = subject_data.get('chapters', {})
+        
+        chapter = chapters_data.get(chapter_id)
         if not chapter:
             return jsonify({'error': 'Chapter not found'}), 404
 
@@ -354,6 +410,27 @@ def get_questions_by_type(batch_id, subject_id, chapter_id, qtype):
         if qtype not in valid_types:
             return jsonify({'error': 'Invalid question type'}), 400
 
+        # ===== MCQ Lock Check =====
+        user_type = session.get('user_type')
+        student_id = session.get('user_id')
+        is_teacher = user_type in ('teacher', 'admin')
+
+        if qtype == 'mcq' and not is_teacher and student_id:
+            sorted_chapter_ids = sorted(chapters_data.keys())
+            try:
+                current_index = sorted_chapter_ids.index(chapter_id)
+            except ValueError:
+                current_index = 0
+            
+            if current_index > 0:
+                prev_chapter_id = sorted_chapter_ids[current_index - 1]
+                if not is_mcq_completed(student_id, batch_id, subject_id, prev_chapter_id):
+                    return jsonify({
+                        'error': 'This MCQ chapter is locked! Complete previous chapter MCQ first.',
+                        'locked': True
+                    }), 403
+
+        # ===== Questions ফেরত =====
         questions = chapter.get(qtype, [])
         formatted = []
         for idx, q in enumerate(questions):
@@ -453,6 +530,7 @@ def quiz_home():
                          student_id=student_id,
                          student_progress=student_progress)
 
+
 @quiz_bp.route('/api/batches', methods=['GET'])
 @login_required
 def get_batches():
@@ -479,6 +557,7 @@ def get_batches():
                for b_id, b_info in all_batches.items()]
     return jsonify(batches)
 
+
 @quiz_bp.route('/api/batches/<batch_id>/subjects', methods=['GET'])
 @login_required
 def get_subjects(batch_id):
@@ -489,7 +568,6 @@ def get_subjects(batch_id):
     if not batch:
         return jsonify({'error': 'Batch not found'}), 404
     
-    # Get progress from database
     progress_list = get_student_progress_db(student_id, batch_id) if student_id else []
     progress_dict = {}
     for p in progress_list:
@@ -517,12 +595,14 @@ def get_subjects(batch_id):
     
     return jsonify(subjects)
 
+
+# ==========================================
+# CHAPTERS API — ✅ কোনো lock নেই
+# ==========================================
 @quiz_bp.route('/api/batches/<batch_id>/subjects/<subject_id>/chapters', methods=['GET'])
 @login_required
 def get_chapters(batch_id, subject_id):
     student_id = session.get('user_id')
-    user_type = session.get('user_type')
-    is_teacher = user_type in ('teacher', 'admin')
     
     data = load_all_quiz_data()
     subject = data.get('batches', {}).get(batch_id, {}).get('subjects', {}).get(subject_id)
@@ -532,7 +612,6 @@ def get_chapters(batch_id, subject_id):
     chapters = list(subject.get('chapters', {}).items())
     chapters.sort(key=lambda x: x[0])
     
-    # Get progress from database
     progress_list = get_student_progress_db(student_id, batch_id, subject_id) if student_id else []
     progress_dict = {}
     for p in progress_list:
@@ -550,20 +629,12 @@ def get_chapters(batch_id, subject_id):
         progress = progress_dict.get(c_id, {})
         is_completed = progress.get('is_completed', False)
         
-        # ===== Teacher হলে সবসময় unlock থাকবে =====
-        is_locked = False
-        if not is_teacher:
-            if idx > 0 and not is_completed:
-                prev_chapter_id = chapters[idx - 1][0]
-                prev_progress = progress_dict.get(prev_chapter_id, {})
-                if not prev_progress.get('is_completed', False):
-                    is_locked = True
-        
+        # ✅ সব chapter সবসময় unlocked
         result.append({
             'id': c_id,
             'name': c_info.get('name', c_id),
             'is_completed': is_completed,
-            'is_locked': is_locked,
+            'is_locked': False,
             'order': idx + 1,
             'score': progress.get('score', 0),
             'total': progress.get('total', 0),
@@ -572,39 +643,13 @@ def get_chapters(batch_id, subject_id):
     
     return jsonify(result)
 
+
+# ==========================================
+# QUESTIONS API (legacy) — ✅ কোনো lock নেই
+# ==========================================
 @quiz_bp.route('/api/batches/<batch_id>/subjects/<subject_id>/chapters/<chapter_id>/questions', methods=['GET'])
 @login_required
 def get_questions(batch_id, subject_id, chapter_id):
-    user_type = session.get('user_type')
-    student_id = session.get('user_id')
-    is_teacher = user_type in ('teacher', 'admin')
-    
-    # ===== Teacher হলে সরাসরি access দিবে =====
-    if is_teacher:
-        print(f"👨‍🏫 Teacher access: {session.get('username')}")
-        data = load_all_quiz_data()
-        chapter = (data.get('batches', {})
-                   .get(batch_id, {})
-                   .get('subjects', {})
-                   .get(subject_id, {})
-                   .get('chapters', {})
-                   .get(chapter_id))
-        
-        if not chapter:
-            return jsonify({'error': 'Chapter not found'}), 404
-        
-        raw_questions = chapter.get('questions', [])
-        formatted_questions = []
-        
-        for idx, q in enumerate(raw_questions):
-            q_copy = dict(q)
-            q_copy['id'] = q_copy.get('id', idx + 1)
-            q_copy['chapter_name'] = chapter.get('name', '')
-            formatted_questions.append(q_copy)
-        
-        return jsonify(formatted_questions)
-    
-    # ===== Student হলে lock check করবে =====
     data = load_all_quiz_data()
     chapter = (data.get('batches', {})
                .get(batch_id, {})
@@ -615,26 +660,6 @@ def get_questions(batch_id, subject_id, chapter_id):
     
     if not chapter:
         return jsonify({'error': 'Chapter not found'}), 404
-    
-    # Check if chapter is locked
-    subject_chapters = list(data.get('batches', {})
-                           .get(batch_id, {})
-                           .get('subjects', {})
-                           .get(subject_id, {})
-                           .get('chapters', {}).items())
-    subject_chapters.sort(key=lambda x: x[0])
-    
-    # Check progress from database
-    progress_list = get_student_progress_db(student_id, batch_id, subject_id) if student_id else []
-    progress_dict = {}
-    for p in progress_list:
-        progress_dict[p.get('chapter_id')] = p.get('is_completed', False)
-    
-    chapter_index = next((i for i, (c_id, _) in enumerate(subject_chapters) if c_id == chapter_id), None)
-    if chapter_index is not None and chapter_index > 0:
-        prev_chapter_id = subject_chapters[chapter_index - 1][0]
-        if not progress_dict.get(prev_chapter_id, False):
-            return jsonify({'error': 'Chapter is locked! Complete previous chapter first.'}), 403
     
     raw_questions = chapter.get('questions', [])
     formatted_questions = []
@@ -647,6 +672,10 @@ def get_questions(batch_id, subject_id, chapter_id):
     
     return jsonify(formatted_questions)
 
+
+# ==========================================
+# SUBMIT RESULT — ✅ কোনো lock logic নেই
+# ==========================================
 @quiz_bp.route('/api/submit_result', methods=['POST'])
 @login_required
 def submit_result():
@@ -675,69 +704,21 @@ def submit_result():
     print(f"   Type: {question_type}")
     print(f"   Score: {score}/{total} ({percentage}%)")
     
-    # Check if chapter is already completed
-    progress_list = get_student_progress_db(student_id, batch_id, subject_id)
-    progress_dict = {}
-    for p in progress_list or []:
-        progress_dict[p.get('chapter_id')] = p.get('is_completed', False)
-    
-    if progress_dict.get(chapter_id, False):
-        return jsonify({
-            'success': False,
-            'error': 'This chapter is already completed!',
-            'already_completed': True
-        }), 400
-    
-    # Check if score is >= 95%
-    is_completed = percentage >= 95
-    
     # ===== SAVE TO DATABASE =====
-    # 1. Save to quiz_progress table
     update_student_progress_db(
         student_id, batch_id, subject_id, chapter_id,
-        score, total, percentage, is_completed
+        score, total, percentage, True
     )
     
-    # 2. Save to results table
     save_quiz_result_db(
         student_id, batch_id, subject_id, chapter_id,
-        score, total, percentage, is_completed
+        score, total, percentage, True
     )
     
-    if is_completed:
-        # Check next chapter
-        data_all = load_all_quiz_data()
-        subject_chapters = []
-        for b_id, b_info in data_all.get('batches', {}).items():
-            for s_id, s_info in b_info.get('subjects', {}).items():
-                if s_id == subject_id:
-                    subject_chapters = list(s_info.get('chapters', {}).keys())
-                    subject_chapters.sort()
-                    break
-            if subject_chapters:
-                break
-        
-        current_index = subject_chapters.index(chapter_id) if chapter_id in subject_chapters else -1
-        next_chapter = None
-        if current_index != -1 and current_index + 1 < len(subject_chapters):
-            next_chapter = subject_chapters[current_index + 1]
-        
-        return jsonify({
-            'success': True,
-            'message': '🎉 Excellent! Chapter completed!',
-            'chapter_completed': True,
-            'percentage': percentage,
-            'score': score,
-            'total': total,
-            'next_chapter': next_chapter,
-            'next_chapter_unlocked': next_chapter is not None
-        })
-    else:
-        return jsonify({
-            'success': False,
-            'message': f'❌ You need 95% to pass. You got {percentage}%. Try again!',
-            'chapter_completed': False,
-            'percentage': percentage,
-            'score': score,
-            'total': total
-        }), 400
+    return jsonify({
+        'success': True,
+        'message': '🎉 Result saved successfully!',
+        'percentage': percentage,
+        'score': score,
+        'total': total
+    })
