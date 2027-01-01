@@ -1,7 +1,5 @@
 // ==========================================
-// QUIZ SYSTEM WITH CHAPTER LOCK SYSTEM
-// + Question Type (MCQ / SAQ / 2,3,4,5 Marks)
-// + Dual Image Support (question_image / answer_image)
+// QUIZ SYSTEM — MCQ LOCK ONLY
 // ==========================================
 
 // ===== CONFIGURATION =====
@@ -12,7 +10,6 @@ const RETURN_URL = document.getElementById('returnUrl').value;
 const API_BASE = '/quiz/api';
 
 // ===== STATIC BASE URL =====
-// Blueprint static_url_path='/static' + url_prefix='/quiz' → /quiz/static
 const STATIC_BASE = '/quiz/static';
 
 // ===== STATE VARIABLES =====
@@ -32,25 +29,21 @@ let currentSubjectChapters = [];
 let isSubmitting = false;
 
 // ==========================================
-// IMAGE URL HELPER (Centralized)
+// IMAGE URL HELPER
 // ==========================================
 function getImageUrl(imageName) {
     if (!imageName || imageName.trim() === '') return '';
     imageName = imageName.trim();
 
-    // Full URL already
     if (imageName.startsWith('http://') || imageName.startsWith('https://')) {
         return imageName;
     }
-    // Absolute path already
     if (imageName.startsWith('/')) {
         return imageName;
     }
-    // "images/" prefix already
     if (imageName.startsWith('images/')) {
         return `${STATIC_BASE}/${imageName}`;
     }
-    // Just filename
     return `${STATIC_BASE}/images/${imageName}`;
 }
 
@@ -64,18 +57,13 @@ function triggerCelebration() {
 }
 
 // ==========================================
-// TEXT FORMATTER (\n → <br>, **bold** → <strong>)
+// TEXT FORMATTER
 // ==========================================
 function formatText(text) {
     if (!text) return '';
 
-    // Step 1: \n → <br>
     let formatted = text.replace(/\n/g, '<br>');
-
-    // Step 2: **bold** → <strong>
     formatted = formatted.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-
-    // Step 3: *italic* → <em>
     formatted = formatted.replace(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/g, '<em>$1</em>');
 
     return formatted;
@@ -218,6 +206,7 @@ async function selectBatch(batchId, batchName, pushHistory = true) {
 
 // ==========================================
 // 3. SELECT SUBJECT -> LOAD CHAPTERS
+// ✅ কোনো lock নেই — সব chapter click করা যাবে
 // ==========================================
 async function selectSubject(subjectId, subjectName, pushHistory = true) {
     currentSubjectId = subjectId;
@@ -253,13 +242,11 @@ async function selectSubject(subjectId, subjectName, pushHistory = true) {
                 const card = document.createElement('div');
                 card.className = 'card';
 
+                const isCompleted = chapter.is_completed;
+
                 let statusIcon = '';
                 let statusText = '';
                 let statusColor = '';
-
-                const isTeacher = USER_TYPE === 'teacher' || USER_TYPE === 'admin';
-                const isLocked = !isTeacher && chapter.is_locked;
-                const isCompleted = chapter.is_completed;
 
                 if (isCompleted) {
                     statusIcon = '✅';
@@ -267,12 +254,6 @@ async function selectSubject(subjectId, subjectName, pushHistory = true) {
                     statusColor = '#28a745';
                     card.style.borderColor = '#28a745';
                     card.style.background = '#f0fff4';
-                } else if (isLocked) {
-                    statusIcon = '🔒';
-                    statusText = 'Locked';
-                    statusColor = '#e53e3e';
-                    card.style.opacity = '0.6';
-                    card.style.cursor = 'not-allowed';
                 } else {
                     statusIcon = '📝';
                     statusText = 'Open';
@@ -280,7 +261,7 @@ async function selectSubject(subjectId, subjectName, pushHistory = true) {
                 }
 
                 card.innerHTML = `
-                    <i class="fas fa-${isLocked ? 'lock' : isCompleted ? 'check-circle' : 'play-circle'}" 
+                    <i class="fas fa-${isCompleted ? 'check-circle' : 'play-circle'}" 
                        style="color:${statusColor};"></i>
                     Chapter ${chapter.order}: ${chapter.name}
                     <span style="font-size:0.7rem;color:${statusColor};display:block;margin-top:4px;">
@@ -288,9 +269,8 @@ async function selectSubject(subjectId, subjectName, pushHistory = true) {
                     </span>
                 `;
 
-                if (!isLocked || isTeacher) {
-                    card.onclick = () => selectChapter(chapter.id, chapter.name);
-                }
+                // ✅ সবসময় click করা যাবে — কোনো lock নেই
+                card.onclick = () => selectChapter(chapter.id, chapter.name);
 
                 grid.appendChild(card);
             });
@@ -307,6 +287,7 @@ async function selectSubject(subjectId, subjectName, pushHistory = true) {
 
 // ==========================================
 // 4. SELECT CHAPTER -> LOAD QUESTION TYPES
+// ✅ শুধু MCQ তে lock UI
 // ==========================================
 async function selectChapter(chapterId, chapterName, pushHistory = true) {
     currentChapterId = chapterId;
@@ -329,15 +310,6 @@ async function selectChapter(chapterId, chapterName, pushHistory = true) {
     try {
         const response = await fetch(`${API_BASE}/batches/${currentBatchId}/subjects/${currentSubjectId}/chapters/${chapterId}/question-types`);
 
-        if (response.status === 403) {
-            const error = await response.json();
-            const isTeacher = USER_TYPE === 'teacher' || USER_TYPE === 'admin';
-            if (!isTeacher) {
-                showError(error.error || 'This chapter is locked! Complete previous chapter first.');
-                return;
-            }
-        }
-
         if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
 
         const types = await response.json();
@@ -349,8 +321,8 @@ async function selectChapter(chapterId, chapterName, pushHistory = true) {
             types.forEach(t => {
                 const card = document.createElement('div');
                 card.className = 'card';
-                const isTeacher = USER_TYPE === 'teacher' || USER_TYPE === 'admin';
-                const isLocked = !isTeacher && t.is_locked;
+
+                const isLocked = t.is_locked;
                 const isCompleted = t.is_completed;
 
                 let statusIcon = isCompleted ? '✅' : isLocked ? '🔒' : '📝';
@@ -363,7 +335,7 @@ async function selectChapter(chapterId, chapterName, pushHistory = true) {
                 else if (t.type && t.type.startsWith('marks_')) iconClass = 'file-alt';
 
                 card.innerHTML = `
-                    <i class="fas fa-${iconClass}" 
+                    <i class="fas fa-${isLocked ? 'lock' : iconClass}" 
                        style="color:${statusColor};"></i>
                     ${t.name}
                     <span style="font-size:0.7rem;color:${statusColor};display:block;margin-top:4px;">
@@ -374,9 +346,14 @@ async function selectChapter(chapterId, chapterName, pushHistory = true) {
                 if (isLocked) {
                     card.style.opacity = '0.6';
                     card.style.cursor = 'not-allowed';
+                    // Click করলে alert দেখাবে
+                    card.onclick = () => {
+                        showError('🔒 This MCQ is locked! Complete the previous chapter MCQ first.');
+                    };
                 } else {
                     card.onclick = () => selectQuestionType(t.type, t.name);
                 }
+
                 grid.appendChild(card);
             });
         } else {
@@ -417,18 +394,14 @@ async function selectQuestionType(type, typeName, pushHistory = true) {
     }
 
     try {
-        const isTeacher = USER_TYPE === 'teacher' || USER_TYPE === 'admin';
-        const forceParam = isTeacher ? '?force=true' : '';
-        const url = `${API_BASE}/batches/${currentBatchId}/subjects/${currentSubjectId}/chapters/${currentChapterId}/questions/${type}${forceParam}`;
+        const url = `${API_BASE}/batches/${currentBatchId}/subjects/${currentSubjectId}/chapters/${currentChapterId}/questions/${type}`;
 
         const response = await fetch(url);
 
         if (response.status === 403) {
             const error = await response.json();
-            if (!isTeacher) {
-                showError(error.error || 'This section is locked!');
-                return;
-            }
+            showError('🔒 ' + (error.error || 'This section is locked!'));
+            return;
         }
 
         if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
@@ -513,7 +486,7 @@ function restoreQuizLayout() {
 }
 
 // ==========================================
-// WRITTEN QUESTION LAYOUT (SAQ / 2,3,4,5 Marks)
+// WRITTEN QUESTION LAYOUT
 // ==========================================
 function restoreWrittenLayout() {
     const quizCard = document.getElementById('quiz-card');
@@ -529,7 +502,7 @@ function restoreWrittenLayout() {
 }
 
 // ==========================================
-// WRITTEN QUESTION RENDER (SAQ / Marks)
+// WRITTEN QUESTION RENDER
 // ==========================================
 function showWrittenQuestion(index) {
     if (!questions || questions.length === 0) return;
@@ -542,8 +515,6 @@ function showWrittenQuestion(index) {
     const container = document.getElementById('written-question-container');
     if (!container) return;
 
-    // ===== Question-এর সাথে Image =====
-    // Support: question_image (new) OR image (old/legacy)
     let questionImageHTML = '';
     const questionImageName = q.question_image || q.image;
     if (questionImageName) {
@@ -561,7 +532,6 @@ function showWrittenQuestion(index) {
         `;
     }
 
-    // ===== Answer-এর সাথে Image =====
     let answerImageHTML = '';
     if (q.answer_image) {
         const imgUrl = getImageUrl(q.answer_image);
@@ -578,7 +548,6 @@ function showWrittenQuestion(index) {
         `;
     }
 
-    // ===== HTML রেন্ডার =====
     container.innerHTML = `
         <div class="written-q-block">
             <div class="question-text mathjax" id="written-q-text-${index}">
@@ -595,7 +564,6 @@ function showWrittenQuestion(index) {
         </div>
     `;
 
-    // ===== MathJax রেন্ডার =====
     if (window.MathJax && window.MathJax.typesetPromise) {
         setTimeout(() => {
             window.MathJax.typesetPromise([container]).catch((err) => {
@@ -604,7 +572,6 @@ function showWrittenQuestion(index) {
         }, 100);
     }
 
-    // ===== Navigation Buttons =====
     const prevBtn = document.getElementById('prev-btn');
     const nextBtn = document.getElementById('next-btn');
     const isLast = index === questions.length - 1;
@@ -648,7 +615,6 @@ function toggleAnswer(index) {
     if (ans.style.display === 'none') {
         ans.style.display = 'block';
         if (btn) btn.innerHTML = '<i class="fas fa-eye-slash"></i> Hide Answer';
-        // Re-render MathJax inside answer (since it was hidden)
         if (window.MathJax && window.MathJax.typesetPromise) {
             window.MathJax.typesetPromise([ans]).catch(() => {});
         }
@@ -659,7 +625,7 @@ function toggleAnswer(index) {
 }
 
 // ==========================================
-// IMAGE MODAL (ক্লিক করলে বড় করে দেখাবে)
+// IMAGE MODAL
 // ==========================================
 function openImageModal(src) {
     const oldModal = document.getElementById('imageModal');
@@ -715,8 +681,6 @@ function showQuestion(index) {
     const qTextElem = document.getElementById('question-text');
     if (qTextElem) qTextElem.innerHTML = `${index + 1}. ${formatText(q.question || q.text || '')}`;
 
-    // ===== ইমেজ হ্যান্ডলিং (MCQ) =====
-    // Support: question_image (new) OR image (old/legacy)
     const imgContainer = document.getElementById('question-image-container');
     const imgElem = document.getElementById('question-image');
     const mcqImageName = q.question_image || q.image;
@@ -829,7 +793,7 @@ function handleAnswer(selectedIndex, correctAnswer, questionIndex) {
 }
 
 // ==========================================
-// SUBMIT QUIZ (MCQ)
+// SUBMIT QUIZ
 // ==========================================
 async function submitQuiz() {
     if (isSubmitting) return;
@@ -878,20 +842,6 @@ async function submitQuiz() {
             const quizCard = document.getElementById('quiz-card');
             const footer = document.getElementById('quizFooter');
 
-            let nextChapterHTML = '';
-            if (result.next_chapter_unlocked) {
-                nextChapterHTML = `
-                    <div style="margin-top:15px;padding:15px;background:#e6fffa;border-radius:10px;border:2px solid #38b2ac;">
-                        <p style="color:#2c7a7b;font-weight:600;">
-                            🎉 Chapter Completed! Next Chapter Unlocked!
-                        </p>
-                        <button onclick="showChaptersView()" class="nav-btn primary" style="margin-top:10px;padding:12px 30px;border:none;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;">
-                            <i class="fas fa-arrow-right"></i> View Next Chapter
-                        </button>
-                    </div>
-                `;
-            }
-
             quizCard.innerHTML = `
                 <div class="quiz-results" style="text-align: center; padding: 30px 20px;">
                     <div style="font-size: 60px; margin-bottom: 10px;">🎉</div>
@@ -899,12 +849,10 @@ async function submitQuiz() {
                     <p style="font-size: 1.2rem; margin-bottom: 5px;">You scored: <strong>${correct}/${total}</strong></p>
                     <p style="font-size: 1.1rem; color: #2c7a7b; margin-bottom: 15px;">
                         Score: <strong>${percentage}%</strong>
-                        ✅ Passed!
                     </p>
                     <p style="font-size: 0.9rem; color: #718096; margin-bottom: 15px;">
                         📊 Result saved to database
                     </p>
-                    ${nextChapterHTML}
                     <button onclick="showQuestionTypesView()" class="nav-btn secondary" style="margin-top:10px;padding:12px 30px;border:none;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;">
                         <i class="fas fa-arrow-left"></i> Back to Question Types
                     </button>
@@ -915,36 +863,22 @@ async function submitQuiz() {
         } else {
             const quizCard = document.getElementById('quiz-card');
 
-            if (result.already_completed) {
-                quizCard.innerHTML = `
-                    <div class="quiz-results" style="text-align: center; padding: 30px 20px;">
-                        <div style="font-size: 60px; margin-bottom: 10px;">⚠️</div>
-                        <h2 style="color: #e53e3e; margin-bottom: 10px;">This section is already completed!</h2>
-                        <button onclick="showQuestionTypesView()" class="nav-btn primary" style="margin-top:10px;padding:12px 30px;border:none;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;">
-                            <i class="fas fa-arrow-left"></i> Back to Question Types
-                        </button>
-                    </div>
-                `;
-                const footer = document.getElementById('quizFooter');
-                if (footer) footer.style.display = 'none';
-            } else {
-                quizCard.innerHTML = `
-                    <div class="quiz-results" style="text-align: center; padding: 30px 20px;">
-                        <div style="font-size: 60px; margin-bottom: 10px;">😅</div>
-                        <h2 style="color: #e53e3e; margin-bottom: 10px;">Try Again!</h2>
-                        <p style="font-size: 1.2rem; margin-bottom: 5px;">You scored: <strong>${correct}/${total}</strong></p>
-                        <p style="font-size: 1.1rem; color: #e53e3e; margin-bottom: 15px;">
-                            Score: <strong>${percentage}%</strong> (Need 95%)
-                        </p>
-                        <p style="color: #718096; margin-bottom: 15px;">${result.message || 'Try again!'}</p>
-                        <button onclick="resetQuiz()" class="nav-btn primary" style="margin-top:10px;padding:12px 30px;border:none;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;">
-                            <i class="fas fa-redo"></i> Retry Quiz
-                        </button>
-                    </div>
-                `;
-                const footer = document.getElementById('quizFooter');
-                if (footer) footer.style.display = 'none';
-            }
+            quizCard.innerHTML = `
+                <div class="quiz-results" style="text-align: center; padding: 30px 20px;">
+                    <div style="font-size: 60px; margin-bottom: 10px;">😅</div>
+                    <h2 style="color: #e53e3e; margin-bottom: 10px;">Try Again!</h2>
+                    <p style="font-size: 1.2rem; margin-bottom: 5px;">You scored: <strong>${correct}/${total}</strong></p>
+                    <p style="font-size: 1.1rem; color: #e53e3e; margin-bottom: 15px;">
+                        Score: <strong>${percentage}%</strong>
+                    </p>
+                    <p style="color: #718096; margin-bottom: 15px;">${result.message || 'Try again!'}</p>
+                    <button onclick="resetQuiz()" class="nav-btn primary" style="margin-top:10px;padding:12px 30px;border:none;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;">
+                        <i class="fas fa-redo"></i> Retry Quiz
+                    </button>
+                </div>
+            `;
+            const footer = document.getElementById('quizFooter');
+            if (footer) footer.style.display = 'none';
         }
 
         isSubmitting = false;
